@@ -1,0 +1,2068 @@
+<!-- templates/billing/generation.html -->
+{% extends 'main/base.html' %}
+{% load i18n static %}
+
+{% block content %}
+
+<div class="row">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title mb-0">Bill Generation</h3>
+        <p class="card-subtitle text-muted mb-0">Generate and manage Business Operating Permit bills</p>
+      </div>
+      <div class="card-body">
+        <div id="billGenerationControls" class="bill-generation-controls">
+          <div class="row g-3">
+            <!-- Business Selection Section -->
+            <div class="col-lg-5">
+              <div class="control-group">
+                <label class="control-label">
+                  <i class="fas fa-building me-2"></i>Select Business(es)
+                </label>
+                <select name="business_id" class="form-select form-select-lg" id="businessSelect" multiple>
+                  <option value="">-- Select Business --</option>
+                </select>
+                <div class="control-actions mt-2">
+                  <button type="button" class="btn btn-sm btn-outline-primary" id="selectAllBusinesses">
+                    <i class="fas fa-check-square me-1"></i> Select All
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="deselectAllBusinesses">
+                    <i class="fas fa-square me-1"></i> Deselect All
+                  </button>
+                  <span class="badge bg-info ms-2" id="selectedBusinessesCount">0 selected</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Filters Section -->
+            <div class="col-lg-4">
+              <div class="control-group">
+                <label class="control-label">
+                  <i class="fas fa-filter me-2"></i>Filters
+                </label>
+                <div class="filter-group">
+                  
+                  <select name="billing_division" class="form-select mb-2" id="divisionSelect">
+                    <option value="">-- Select Division --</option>
+                  </select>
+
+                  <select name="billing_block" class="form-select mb-2" id="blockSelect">
+                    <option value="">-- Select Block --</option>
+                  </select>
+                  
+                  <label class="control-label mt-2">
+                    <i class="fas fa-calendar-alt me-2"></i>Billing Year
+                  </label>
+                  <select name="billing_year" class="form-select" id="billingYearSelect" required>
+                    <option value="">-- Select Billing Year --</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Buttons Section -->
+            <div class="col-lg-3">
+              <div class="control-group d-flex flex-column h-100">
+                <label class="control-label">
+                  <i class="fas fa-cogs me-2"></i>Actions
+                </label>
+                <div class="action-buttons mt-auto">
+                  <button class="btn btn-primary btn-lg w-100 mb-2" id="generateBillBtn">
+                    <i class="fas fa-bolt me-2"></i>Generate Bill
+                  </button>
+                  <button class="btn btn-outline-primary btn-lg w-100" id="download-btn">
+                    <i class="fas fa-eye me-2"></i>Download Bills
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card-body">
+
+  <div class="row">
+    <div class="col-2">
+
+      
+    </div>
+    <div class="col-10" id="billsTableContainer">
+      
+    </div>
+  </div>z
+
+
+
+  
+</div>
+
+<!-- Generate Bill Modal -->
+<div class="modal fade" id="generateBillModal" tabindex="-1" aria-labelledby="generateBillModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="generateBillModalLabel">Generate New Bill</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form method="POST" id="generateBillForm">
+          {% csrf_token %}
+          
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <label class="form-label">Property*</label>
+              <select name="property_id" class="form-select" id="propertySelect" required>
+                <option value="">-- Select Property --</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Billing Cycle*</label>
+              <select name="billing_cycle_id" class="form-select" id="billingCycleSelect" required>
+                <option value="">-- Select Billing Cycle --</option>
+              </select>
+            </div>
+          </div>
+          
+          <div class="row mb-3">
+            <div class="col-md-12">
+              <button type="button" class="btn btn-outline-secondary" id="calculateTaxBtn">
+                <i class="fas fa-calculator"></i> Calculate Tax
+              </button>
+            </div>
+          </div>
+          
+          <div class="row mb-3">
+            <div class="col-md-4">
+              <label class="form-label">Assessed Value (₵)</label>
+              <input type="text" id="assessedValue" class="form-control" readonly>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Tax Rate (%)</label>
+              <input type="text" id="taxRate" class="form-control" readonly>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Tax Amount (₵)*</label>
+              <input type="number" name="tax_amount" id="taxAmount" class="form-control" required step="0.01" min="0" readonly>
+            </div>
+          </div>
+          
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <label class="form-label">Penalty Amount (₵)</label>
+              <input type="number" name="penalty_amount" id="penaltyAmount" class="form-control" value="0" step="0.01" min="0">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Discount Amount (₵)</label>
+              <input type="number" name="discount_amount" id="discountAmount" class="form-control" value="0" step="0.01" min="0">
+            </div>
+          </div>
+          
+          <div class="row mb-3">
+            <div class="col-md-12">
+              <label class="form-label">Total Amount (₵)</label>
+              <input type="text" id="totalAmount" class="form-control bg-light" readonly>
+            </div>
+          </div>
+          
+          <div class="row mb-3">
+            <div class="col-12">
+              <label class="form-label">Notes</label>
+              <textarea name="notes" class="form-control" rows="3" placeholder="Additional notes..."></textarea>
+            </div>
+          </div>
+          
+          <!-- Submit Buttons -->
+          <div class="text-end mt-4">
+            <button type="submit" class="btn btn-primary">
+              <i class="fas fa-file-invoice"></i> Generate Bill
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Generate Modal -->
+<div class="modal fade" id="bulkGenerateModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Bulk Generate Bills</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="bulkGenerateForm">
+          {% csrf_token %}
+          
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <label class="form-label">Billing Cycle*</label>
+              <select name="billing_cycle_id" class="form-select" id="bulkBillingCycleSelect" required>
+                <option value="">-- Select Billing Cycle --</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Properties to Bill</label>
+              <button type="button" class="btn btn-outline-primary w-100" id="selectPropertiesBtn">
+                <i class="fas fa-list"></i> Select Properties
+              </button>
+              <small class="form-text text-muted" id="selectedPropertiesCount">0 properties selected</small>
+            </div>
+          </div>
+          
+          <div class="row mb-3">
+            <div class="col-12">
+              <div id="selectedPropertiesList" class="border p-3" style="max-height: 200px; overflow-y: auto; display: none;">
+                <!-- Selected properties will be listed here -->
+              </div>
+            </div>
+          </div>
+          
+          <div class="text-end mt-4">
+            <button type="submit" class="btn btn-primary">
+              <i class="fas fa-bolt"></i> Generate Bills
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Properties Selection Modal -->
+<div class="modal fade" id="propertiesSelectionModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Select Properties for Billing</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="table-responsive">
+          <table id="propertiesSelectionTable" class="table table-sm table-striped">
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="selectAllProperties"></th>
+                <th>PROPERTY ID</th>
+                <th>ADDRESS</th>
+                <th>ZONE</th>
+                <th>PROPERTY TYPE</th>
+                <th>ASSESSED VALUE (₵)</th>
+                <th>OWNER</th>
+              </tr>
+            </thead>
+            <tbody>
+              <!-- Properties will be loaded here -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="confirmPropertiesSelection">Confirm Selection</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- View Bill Modal -->
+<div class="modal fade" id="viewBillModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Bill Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="billDetailsContent">
+        <!-- Bill details will be loaded here -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Bill Modal -->
+<div class="modal fade" id="editBillModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Edit Bill</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="editBillForm">
+          {% csrf_token %}
+          <input type="hidden" name="bill_id" id="editBillId">
+          
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <label class="form-label">Bill Number</label>
+              <input type="text" id="editBillNumber" class="form-control" readonly>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Status</label>
+              <select name="status" class="form-control" id="editBillStatus" required>
+                <option value="draft">Draft</option>
+                <option value="generated">Generated</option>
+                <option value="sent">Sent</option>
+                <option value="paid">Paid</option>
+                <option value="overdue">Overdue</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+          </div>
+          
+          <div class="row mb-3">
+            <div class="col-md-4">
+              <label class="form-label">Tax Amount (₵)</label>
+              <input type="text" id="editTaxAmount" class="form-control" readonly>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Penalty Amount (₵)</label>
+              <input type="number" name="penalty_amount" id="editPenaltyAmount" class="form-control" step="0.01" min="0">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Discount Amount (₵)</label>
+              <input type="number" name="discount_amount" id="editDiscountAmount" class="form-control" step="0.01" min="0">
+            </div>
+          </div>
+          
+          <div class="row mb-3">
+            <div class="col-md-12">
+              <label class="form-label">Total Amount (₵)</label>
+              <input type="text" id="editTotalAmount" class="form-control bg-light" readonly>
+            </div>
+          </div>
+          
+          <div class="row mb-3">
+            <div class="col-12">
+              <label class="form-label">Notes</label>
+              <textarea name="notes" id="editBillNotes" class="form-control" rows="3"></textarea>
+            </div>
+          </div>
+          
+          <div class="text-end mt-4">
+            <button type="submit" class="btn btn-primary">
+              <i class="fas fa-save"></i> Save Changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Success/Error Messages -->
+<div id="messageContainer" class="mt-3"></div>
+
+<script src="/static/assets/libs/jquery/jquery.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/js/all.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.3.6/js/dataTables.buttons.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.3.6/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.3.6/js/buttons.print.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.3.6/js/buttons.colVis.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script>
+$(document).ready(function () {
+  let selectedProperties = [];
+  let allProperties = [];
+
+  // Initialize DataTable
+  var table = $("#billsTable").DataTable({
+    paging: true,
+    searching: true,
+    ordering: true,
+    info: true,
+    responsive: true,
+    autoWidth: false,
+    processing: true,
+    serverSide: false,
+    lengthMenu: [10, 25, 50, 100],
+    pageLength: 20,
+    ajax: {
+      url: "/api/bills/",
+      type: "GET",
+      dataType: "json",
+      dataSrc: function (json) {
+        return json.data;
+      },
+      error: function (xhr) {
+        showMessage("danger", `Error fetching bills: ${xhr.responseText}`);
+      }
+    },
+    dom: "Bfrtip",
+    buttons: [
+      {
+        extend: "copy",
+        text: '<i class="fas fa-copy"></i> Copy',
+        className: "btn btn-sm btn-outline-secondary",
+      },
+      {
+        extend: "csv",
+        text: '<i class="fas fa-file-csv"></i> CSV',
+        className: "btn btn-sm btn-outline-success",
+      },
+      {
+        extend: "excel",
+        text: '<i class="fas fa-file-excel"></i> Excel',
+        className: "btn btn-sm btn-outline-primary",
+      },
+      {
+        extend: "pdf",
+        text: '<i class="fas fa-file-pdf"></i> PDF',
+        className: "btn btn-sm btn-outline-danger",
+      },
+    ],
+    order: [[0, "desc"]],
+    columns: [
+      { data: 'id', visible: false },
+      { 
+        data: 'bill_number',
+        className: "text-left fw-bold",
+        render: function(data) {
+          return `<i class="fas fa-file-invoice text-primary me-2"></i>${data}`;
+        }
+      },
+      { data: 'property_id', className: "text-left" },
+      { data: 'address', className: "text-left" },
+      { data: 'owner_name', className: "text-left" },
+      { data: 'billing_cycle', className: "text-center" },
+      { 
+        data: 'tax_amount', 
+        className: "text-right",
+        render: function(data) {
+          return data ? '₵' + parseFloat(data).toLocaleString(undefined, {minimumFractionDigits: 2}) : '₵0.00';
+        }
+      },
+      { 
+        data: 'penalty_amount', 
+        className: "text-right",
+        render: function(data) {
+          return data ? '₵' + parseFloat(data).toLocaleString(undefined, {minimumFractionDigits: 2}) : '₵0.00';
+        }
+      },
+      { 
+        data: 'discount_amount', 
+        className: "text-right",
+        render: function(data) {
+          return data ? '₵' + parseFloat(data).toLocaleString(undefined, {minimumFractionDigits: 2}) : '₵0.00';
+        }
+      },
+      { 
+        data: 'total_amount', 
+        className: "text-right fw-bold",
+        render: function(data) {
+          return data ? '₵' + parseFloat(data).toLocaleString(undefined, {minimumFractionDigits: 2}) : '₵0.00';
+        }
+      },
+      { 
+        data: 'status', 
+        className: "text-center",
+        render: function(data) {
+          const statusClass = {
+            'draft': 'secondary',
+            'generated': 'info',
+            'sent': 'primary',
+            'paid': 'success',
+            'overdue': 'danger',
+            'cancelled': 'dark'
+          }[data] || 'secondary';
+          
+          return `<span class="badge bg-${statusClass}">${data.toUpperCase()}</span>`;
+        }
+      },
+      { data: 'generated_date', className: "text-center" },
+      { data: 'due_date', className: "text-center" },
+      { data: 'created_by', className: "text-left" },
+      {
+        data: "id",
+        render: function (data, type, row) {
+          return `
+            <div class="d-flex justify-content-center gap-1">
+              <button class="btn btn-sm btn-info view-btn" data-id="${data}" title="View Details">
+                <i class="fas fa-eye"></i>
+              </button>
+              <button class="btn btn-sm btn-warning edit-btn" data-id="${data}" title="Edit Bill">
+                <i class="fas fa-edit"></i>
+              </button>
+              <button class="btn btn-sm btn-danger delete-btn" data-id="${data}" title="Delete Bill">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>`;
+        },
+      },
+    ],
+  });
+
+  // Load DataTable Buttons
+  table.buttons().container().appendTo("#billsTable_wrapper .col-md-6:eq(0)");
+
+  // Show Message Function
+  function showMessage(type, message) {
+    $("#messageContainer").html(`
+      <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    `);
+    setTimeout(() => {
+      $(".alert").fadeOut("slow");
+    }, 5000);
+  }
+
+  // CSRF Token Function
+  function getCSRFToken() {
+    let cookieValue = null;
+    let cookies = document.cookie.split(";");
+    for (let cookie of cookies) {
+      cookie = cookie.trim();
+      if (cookie.startsWith("csrftoken=")) {
+        cookieValue = cookie.substring("csrftoken=".length);
+        break;
+      }
+    }
+    return cookieValue;
+  }
+
+  // Apply CSRF Token to AJAX Requests
+  $.ajaxSetup({
+    beforeSend: function (xhr, settings) {
+      if (!this.crossDomain && settings.type !== "GET") {
+        xhr.setRequestHeader("X-CSRFToken", getCSRFToken());
+      }
+    },
+  });
+
+  // Load properties for dropdown
+  function loadProperties() {
+    $.ajax({
+      url: '/api/properties/billing/',
+      type: 'GET',
+      success: function(response) {
+        if (response.success) {
+          const select = $('#propertySelect');
+          select.empty().append('<option value="">-- Select Property --</option>');
+          
+          response.properties.forEach(property => {
+            select.append(`<option value="${property.id}" data-assessed-value="${property.assessed_value}">${property.property_id} - ${property.address}</option>`);
+          });
+          
+          // Store all properties for bulk selection
+          allProperties = response.properties;
+        }
+      },
+      error: function(xhr) {
+        showMessage('danger', 'Error loading properties');
+      }
+    });
+  }
+
+  // Load billing cycles
+  function loadBillingCycles() {
+    $.ajax({
+      url: '/api/billing-cycles/',
+      type: 'GET',
+      success: function(response) {
+        if (response.success) {
+          const select = $('#billingCycleSelect');
+          const bulkSelect = $('#bulkBillingCycleSelect');
+          
+          select.empty().append('<option value="">-- Select Billing Cycle --</option>');
+          bulkSelect.empty().append('<option value="">-- Select Billing Cycle --</option>');
+          
+          response.billing_cycles.forEach(cycle => {
+            const option = `<option value="${cycle.id}">${cycle.name} (${cycle.start_date} to ${cycle.end_date})</option>`;
+            select.append(option);
+            bulkSelect.append(option);
+          });
+        }
+      },
+      error: function(xhr) {
+        showMessage('danger', 'Error loading billing cycles');
+      }
+    });
+  }
+
+  // Store all loaded Bops for select all functionality
+  let allBopsList = [];
+  
+  // Load Bops (Businesses) for searchable dropdown
+  function loadBops() {
+    const select = $('#businessSelect');
+    
+    // Initialize Select2 with AJAX search (multiple select)
+    if ($.fn.select2) {
+      select.select2({
+        theme: 'bootstrap-5',
+        placeholder: 'Search and select business(es)...',
+        allowClear: true,
+        width: '100%',
+        multiple: true,
+        closeOnSelect: false, // Keep dropdown open for multiple selections
+        ajax: {
+          url: '/api/bops/list/',
+          dataType: 'json',
+          delay: 250,
+          data: function (params) {
+            const searchTerm = params.term || '';
+            console.log('Select2 AJAX request:', { search: searchTerm, page: params.page });
+            return {
+              search: searchTerm, // search term
+              page: params.page || 1
+            };
+          },
+          error: function(xhr, status, error) {
+            console.error('Select2 AJAX Error:', {
+              status: status,
+              error: error,
+              response: xhr.responseText,
+              statusCode: xhr.status
+            });
+            showMessage('danger', 'Error loading businesses: ' + error);
+          },
+          processResults: function (data, params) {
+            params.page = params.page || 1;
+            
+            // Debug logging
+            console.log('Bops API Response:', data);
+            if (data.bops && data.bops.length > 0) {
+              console.log('First Bop:', data.bops[0]);
+            }
+            
+            // Store all Bops for select all functionality
+            if (!params.term || params.term === '') {
+              allBopsList = data.bops;
+            }
+            
+            if (!data.success || !data.bops || !Array.isArray(data.bops)) {
+              console.error('Invalid API response:', data);
+              return { results: [] };
+            }
+            
+            const results = data.bops.map(function(bop) {
+              // Use business_name as the primary text, fallback to display_text
+              const businessName = bop.business_name || bop.display_text || bop.account_number || 'Business';
+              const accountNumber = bop.account_number || '';
+              
+              // Debug first item
+              if (data.bops.indexOf(bop) === 0) {
+                console.log('Processing first bop:', {
+                  id: bop.id,
+                  business_name: bop.business_name,
+                  account_number: bop.account_number,
+                  display_text: bop.display_text,
+                  final_text: businessName
+                });
+              }
+              
+              return {
+                id: bop.id,
+                text: businessName,  // This is what Select2 displays
+                account_number: accountNumber,
+                business_name: bop.business_name || '',
+                display_text: bop.display_text || `${accountNumber} - ${businessName}`
+              };
+            });
+            
+            console.log('Select2 Results:', results.slice(0, 3)); // Log first 3 results
+            
+            return {
+              results: results,
+              pagination: {
+                more: (params.page * 30) < (data.total || 0)
+              }
+            };
+          },
+          cache: true
+        },
+        minimumInputLength: 0, // Allow showing all results on focus
+        language: {
+          noResults: function() {
+            return "No businesses found";
+          },
+          searching: function() {
+            return "Searching...";
+          },
+          inputTooShort: function() {
+            return "Type to search businesses...";
+          }
+        },
+        templateResult: function(bop) {
+          if (bop.loading) {
+            return bop.text || 'Loading...';
+          }
+          
+          // Get business name - prioritize business_name, then text, then display_text
+          let businessName = bop.business_name;
+          if (!businessName || businessName === '') {
+            businessName = bop.text || bop.display_text || 'Business';
+          }
+          
+          const accountNumber = bop.account_number || '';
+          
+          // Create a more detailed display
+          const displayHtml = $('<div>').css({
+            'padding': '4px 0'
+          }).html(
+            '<strong style="color: #0dae48;">' + businessName + '</strong>' +
+            (accountNumber ? '<br><small style="color: #666;">' + accountNumber + '</small>' : '')
+          );
+          
+          return displayHtml;
+        },
+        templateSelection: function(bop) {
+          // Show business name prominently when selected
+          // Prioritize business_name, then text
+          let businessName = bop.business_name;
+          if (!businessName || businessName === '') {
+            businessName = bop.text || bop.display_text;
+          }
+          
+          if (businessName && businessName !== '') {
+            return businessName;
+          }
+          
+          return bop.account_number || 'Select business(es)';
+        }
+      });
+      
+      // Load all Bops when dropdown opens (for select all functionality)
+      select.on('select2:open', function() {
+        if (allBopsList.length === 0) {
+          $.ajax({
+            url: '/api/bops/list/',
+            type: 'GET',
+            data: { search: '' },
+            success: function(response) {
+              if (response.success && response.bops.length > 0) {
+                allBopsList = response.bops;
+                // Add all options to the select
+                response.bops.forEach(function(bop) {
+                  // Only add if not already present
+                  if (!select.find('option[value="' + bop.id + '"]').length) {
+                    // Use business_name as the display text, fallback to display_text
+                    const displayText = bop.business_name || bop.display_text || bop.account_number || 'Business';
+                    const option = new Option(displayText, bop.id, false, false);
+                    // Store business_name in data attribute for Select2
+                    $(option).data('business_name', bop.business_name);
+                    $(option).data('account_number', bop.account_number);
+                    select.append(option);
+                  }
+                });
+                select.trigger('change');
+              }
+            }
+          });
+        }
+      });
+      
+      // Update selected count when selection changes
+      select.on('change', function() {
+        updateSelectedBusinessesCount();
+      });
+    } else {
+      // Fallback: Load all Bops if Select2 is not available
+      $.ajax({
+        url: '/api/bops/list/',
+        type: 'GET',
+        success: function(response) {
+          if (response.success) {
+            select.empty();
+            allBopsList = response.bops;
+            response.bops.forEach(bop => {
+              // Use business_name as display text
+              const displayText = bop.business_name || bop.display_text || bop.account_number || 'Business';
+              select.append(`<option value="${bop.id}">${displayText}</option>`);
+            });
+          }
+        },
+        error: function(xhr) {
+          showMessage('danger', 'Error loading businesses');
+        }
+      });
+    }
+  }
+
+  // Load Divisions from Bops into #divisionSelect on page load
+  function loadDivisions() {
+    const divisionSelect = $('#divisionSelect');
+    divisionSelect.empty();
+    divisionSelect.append('<option value="">-- Select Division --</option>');
+
+    $.ajax({
+      url: '/api/bops-bills/divisions/',
+      type: 'GET',
+      data: {},  // No block filter = all divisions from Bops
+      success: function(response) {
+        if (response.success && Array.isArray(response.divisions)) {
+          response.divisions.forEach(function(division) {
+            divisionSelect.append(`<option value="${division}">${division}</option>`);
+          });
+        }
+      },
+      error: function() {
+        console.error('Error loading divisions for divisionSelect');
+      }
+    });
+  }
+
+  // Load Blocks into #blockSelect based on selected division
+  function loadBlocksForDivision(division) {
+    const blockSelect = $('#blockSelect');
+    if (!blockSelect.length) return;
+    
+    blockSelect.empty().append('<option value="">-- Select Block --</option>');
+
+    if (!division || String(division).trim() === '') {
+      return;
+    }
+
+    division = String(division).trim();
+    
+    $.ajax({
+      url: '/api/bops-bills/blocks-by-division/',
+      type: 'GET',
+      data: { division: division },
+      dataType: 'json',
+      success: function(response) {
+        if (response && response.success && Array.isArray(response.blocks)) {
+          response.blocks.forEach(function(block) {
+            blockSelect.append($('<option></option>').val(block).text(block));
+          });
+        }
+      },
+      error: function(xhr, status, err) {
+        console.error('Error loading blocks for blockSelect:', status, err, xhr.responseText);
+      }
+    });
+  }
+  
+  // Update selected businesses count
+  function updateSelectedBusinessesCount() {
+    const selected = $('#businessSelect').val();
+    const count = selected ? selected.length : 0;
+    $('#selectedBusinessesCount').text(count + ' selected');
+  }
+  
+  // Select All Businesses
+  $('#selectAllBusinesses').on('click', function() {
+    const select = $('#businessSelect');
+    
+    // Load all Bops if not already loaded
+    if (allBopsList.length === 0) {
+      $.ajax({
+        url: '/api/bops/list/',
+        type: 'GET',
+        data: { search: '' },
+        success: function(response) {
+          if (response.success && response.bops.length > 0) {
+            allBopsList = response.bops;
+            
+            // Add all options if not already present
+            response.bops.forEach(function(bop) {
+              if (!select.find('option[value="' + bop.id + '"]').length) {
+                // Use business_name as the display text
+                const displayText = bop.business_name || bop.display_text || bop.account_number || 'Business';
+                const option = new Option(displayText, bop.id, false, false);
+                $(option).data('business_name', bop.business_name);
+                $(option).data('account_number', bop.account_number);
+                select.append(option);
+              }
+            });
+            
+            // Select all
+            const allIds = response.bops.map(bop => bop.id.toString());
+            select.val(allIds).trigger('change');
+            updateSelectedBusinessesCount();
+            
+            showMessage('success', `Selected all ${response.bops.length} businesses`);
+          }
+        },
+        error: function() {
+          showMessage('danger', 'Error loading all businesses');
+        }
+      });
+    } else {
+      // All Bops already loaded, just select them
+      const allIds = allBopsList.map(bop => bop.id.toString());
+      select.val(allIds).trigger('change');
+      updateSelectedBusinessesCount();
+      showMessage('success', `Selected all ${allBopsList.length} businesses`);
+    }
+  });
+  
+  // Deselect All Businesses
+  $('#deselectAllBusinesses').on('click', function() {
+    const select = $('#businessSelect');
+    select.val(null).trigger('change');
+    updateSelectedBusinessesCount();
+    showMessage('info', 'Deselected all businesses');
+  });
+
+  // Get current year
+  function getCurrentYear() {
+    return new Date().getFullYear();
+  }
+  
+  // Get billing year with fallback to current year
+  function getBillingYear() {
+    const select = $('#billingYearSelect');
+    const selectedYear = select.val();
+    return selectedYear && selectedYear !== '' ? parseInt(selectedYear) : getCurrentYear();
+  }
+  
+  // Load Billing Years from BopsBills
+  function loadBillingYears() {
+    $.ajax({
+      url: '/api/bops-bills/years/',
+      type: 'GET',
+      success: function(response) {
+        if (response.success) {
+          const select = $('#billingYearSelect');
+          select.empty().append('<option value="">-- Select Billing Year --</option>');
+          
+          // Get current year
+          const currentYear = getCurrentYear();
+          
+          response.years.forEach(year => {
+            select.append(`<option value="${year}">${year}</option>`);
+          });
+          
+          // Set current year as default if no value is selected
+          if (!select.val() || select.val() === '') {
+            select.val(currentYear).trigger('change');
+          }
+        }
+      },
+      error: function(xhr) {
+        showMessage('danger', 'Error loading billing years');
+        // Set current year as fallback
+        const select = $('#billingYearSelect');
+        const currentYear = getCurrentYear();
+        select.empty().append(`<option value="${currentYear}" selected>${currentYear}</option>`);
+      }
+    });
+  }
+
+  // Calculate tax amount
+  $('#calculateTaxBtn').click(function() {
+    const propertyId = $('#propertySelect').val();
+    const billingCycleId = $('#billingCycleSelect').val();
+    
+    if (!propertyId || !billingCycleId) {
+      showMessage('warning', 'Please select both property and billing cycle');
+      return;
+    }
+    
+    $.ajax({
+      url: '/api/calculate-tax/',
+      type: 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify({
+        property_id: propertyId,
+        billing_cycle_id: billingCycleId
+      }),
+      success: function(response) {
+        if (response.success) {
+          $('#assessedValue').val('₵' + parseFloat(response.assessed_value).toLocaleString(undefined, {minimumFractionDigits: 2}));
+          $('#taxRate').val(response.tax_rate + '%');
+          $('#taxAmount').val(response.tax_amount);
+          calculateTotalAmount();
+        } else {
+          showMessage('danger', response.error);
+        }
+      },
+      error: function(xhr) {
+        showMessage('danger', 'Error calculating tax amount');
+      }
+    });
+  });
+
+  // Calculate total amount
+  function calculateTotalAmount() {
+    const taxAmount = parseFloat($('#taxAmount').val()) || 0;
+    const penaltyAmount = parseFloat($('#penaltyAmount').val()) || 0;
+    const discountAmount = parseFloat($('#discountAmount').val()) || 0;
+    
+    const totalAmount = taxAmount + penaltyAmount - discountAmount;
+    $('#totalAmount').val('₵' + totalAmount.toLocaleString(undefined, {minimumFractionDigits: 2}));
+  }
+
+  // Calculate total amount for edit form
+  function calculateEditTotalAmount() {
+    const taxAmount = parseFloat($('#editTaxAmount').val()) || 0;
+    const penaltyAmount = parseFloat($('#editPenaltyAmount').val()) || 0;
+    const discountAmount = parseFloat($('#editDiscountAmount').val()) || 0;
+    
+    const totalAmount = taxAmount + penaltyAmount - discountAmount;
+    $('#editTotalAmount').val('₵' + totalAmount.toLocaleString(undefined, {minimumFractionDigits: 2}));
+  }
+
+  // Event listeners for amount changes
+  $('#penaltyAmount, #discountAmount').on('input', calculateTotalAmount);
+  $('#editPenaltyAmount, #editDiscountAmount').on('input', calculateEditTotalAmount);
+
+  // Generate bill form submission
+  $('#generateBillForm').submit(function(e) {
+    e.preventDefault();
+    
+    const formData = {
+      property_id: $('#propertySelect').val(),
+      billing_cycle_id: $('#billingCycleSelect').val(),
+      tax_amount: $('#taxAmount').val(),
+      penalty_amount: $('#penaltyAmount').val(),
+      discount_amount: $('#discountAmount').val(),
+      notes: $('textarea[name="notes"]').val()
+    };
+    
+    if (!formData.property_id || !formData.billing_cycle_id || !formData.tax_amount) {
+      showMessage('warning', 'Please fill all required fields and calculate tax amount');
+      return;
+    }
+    
+    $.ajax({
+      url: '/api/bills/generate/',
+      type: 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify(formData),
+      success: function(response) {
+        if (response.success) {
+          Swal.fire({
+            icon: 'success',
+            title: 'Success',
+            text: response.message,
+            timer: 2000,
+            showConfirmButton: false
+          }).then(() => {
+            $('#generateBillModal').modal('hide');
+            $('#generateBillForm')[0].reset();
+            table.ajax.reload();
+          });
+        } else {
+          Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: response.error
+          });
+        }
+      },
+      error: function(xhr) {
+        let errorMsg = 'Error generating bill';
+        if (xhr.responseJSON && xhr.responseJSON.error) {
+          errorMsg = xhr.responseJSON.error;
+        }
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: errorMsg
+        });
+      }
+    });
+  });
+
+  // View bill details
+  $(document).on('click', '.view-btn', function() {
+    const billId = $(this).data('id');
+    
+    $.ajax({
+      url: `/api/bills/${billId}/`,
+      type: 'GET',
+      success: function(response) {
+        if (response.success) {
+          const bill = response.bill;
+          const content = `
+            <div class="row">
+              <div class="col-md-6">
+                <h6>Bill Information</h6>
+                <p><strong>Bill Number:</strong> ${bill.bill_number}</p>
+                <p><strong>Status:</strong> <span class="badge bg-${getStatusClass(bill.status)}">${bill.status.toUpperCase()}</span></p>
+                <p><strong>Generated Date:</strong> ${bill.generated_date}</p>
+                <p><strong>Due Date:</strong> ${bill.due_date}</p>
+                <p><strong>Generated By:</strong> ${bill.created_by}</p>
+              </div>
+              <div class="col-md-6">
+                <h6>Amount Details</h6>
+                <p><strong>Tax Amount:</strong> ₵${parseFloat(bill.amounts.tax_amount).toLocaleString(undefined, {minimumFractionDigits: 2})}</p>
+                <p><strong>Penalty Amount:</strong> ₵${parseFloat(bill.amounts.penalty_amount).toLocaleString(undefined, {minimumFractionDigits: 2})}</p>
+                <p><strong>Discount Amount:</strong> ₵${parseFloat(bill.amounts.discount_amount).toLocaleString(undefined, {minimumFractionDigits: 2})}</p>
+                <p><strong>Total Amount:</strong> <strong>₵${parseFloat(bill.amounts.total_amount).toLocaleString(undefined, {minimumFractionDigits: 2})}</strong></p>
+              </div>
+            </div>
+            <hr>
+            <div class="row">
+              <div class="col-md-6">
+                <h6>Property Information</h6>
+                <p><strong>Property ID:</strong> ${bill.property.property_id}</p>
+                <p><strong>Address:</strong> ${bill.property.address}</p>
+                <p><strong>Zone:</strong> ${bill.property.zone}</p>
+                <p><strong>Property Type:</strong> ${bill.property.property_type}</p>
+                <p><strong>Assessed Value:</strong> ₵${parseFloat(bill.property.assessed_value).toLocaleString(undefined, {minimumFractionDigits: 2})}</p>
+                <p><strong>Market Value:</strong> ₵${parseFloat(bill.property.market_value).toLocaleString(undefined, {minimumFractionDigits: 2})}</p>
+              </div>
+              <div class="col-md-6">
+                <h6>Owner Information</h6>
+                <p><strong>Owner Name:</strong> ${bill.owner.name}</p>
+                <p><strong>Owner Type:</strong> ${bill.owner.type}</p>
+                <p><strong>Phone:</strong> ${bill.owner.phone}</p>
+              </div>
+            </div>
+            <hr>
+            <div class="row">
+              <div class="col-12">
+                <h6>Billing Cycle</h6>
+                <p><strong>Cycle:</strong> ${bill.billing_cycle.name} (${bill.billing_cycle.cycle_type})</p>
+                <p><strong>Period:</strong> ${bill.billing_cycle.start_date} to ${bill.billing_cycle.end_date}</p>
+              </div>
+            </div>
+          `;
+          
+          $('#billDetailsContent').html(content);
+          $('#viewBillModal').modal('show');
+        } else {
+          showMessage('danger', response.error);
+        }
+      },
+      error: function(xhr) {
+        showMessage('danger', 'Error loading bill details');
+      }
+    });
+  });
+
+  function getStatusClass(status) {
+    const classes = {
+      'draft': 'secondary',
+      'generated': 'info',
+      'sent': 'primary',
+      'paid': 'success',
+      'overdue': 'danger',
+      'cancelled': 'dark'
+    };
+    return classes[status] || 'secondary';
+  }
+
+  // Edit bill
+  $(document).on('click', '.edit-btn', function() {
+    const billId = $(this).data('id');
+    
+    $.ajax({
+      url: `/api/bills/${billId}/`,
+      type: 'GET',
+      success: function(response) {
+        if (response.success) {
+          const bill = response.bill;
+          
+          $('#editBillId').val(bill.id);
+          $('#editBillNumber').val(bill.bill_number);
+          $('#editBillStatus').val(bill.status);
+          $('#editTaxAmount').val(bill.amounts.tax_amount);
+          $('#editPenaltyAmount').val(bill.amounts.penalty_amount);
+          $('#editDiscountAmount').val(bill.amounts.discount_amount);
+          $('#editBillNotes').val(bill.notes || '');
+          
+          calculateEditTotalAmount();
+          $('#editBillModal').modal('show');
+        } else {
+          showMessage('danger', response.error);
+        }
+      },
+      error: function(xhr) {
+        showMessage('danger', 'Error loading bill for editing');
+      }
+    });
+  });
+
+  // Edit bill form submission
+  $('#editBillForm').submit(function(e) {
+    e.preventDefault();
+    
+    const billId = $('#editBillId').val();
+    const formData = {
+      penalty_amount: $('#editPenaltyAmount').val(),
+      discount_amount: $('#editDiscountAmount').val(),
+      status: $('#editBillStatus').val(),
+      notes: $('#editBillNotes').val()
+    };
+    
+    $.ajax({
+      url: `/api/bills/${billId}/update/`,
+      type: 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify(formData),
+      success: function(response) {
+        if (response.success) {
+          Swal.fire({
+            icon: 'success',
+            title: 'Success',
+            text: response.message,
+            timer: 2000,
+            showConfirmButton: false
+          }).then(() => {
+            $('#editBillModal').modal('hide');
+            table.ajax.reload();
+          });
+        } else {
+          Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: response.error
+          });
+        }
+      },
+      error: function(xhr) {
+        let errorMsg = 'Error updating bill';
+        if (xhr.responseJSON && xhr.responseJSON.error) {
+          errorMsg = xhr.responseJSON.error;
+        }
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: errorMsg
+        });
+      }
+    });
+  });
+
+  // Delete bill
+  $(document).on('click', '.delete-btn', function() {
+    const billId = $(this).data('id');
+    
+    Swal.fire({
+      title: 'Are you sure?',
+      text: "You won't be able to revert this!",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Yes, delete it!'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        $.ajax({
+          url: `/api/bills/${billId}/delete/`,
+          type: 'DELETE',
+          success: function(response) {
+            if (response.success) {
+              Swal.fire({
+                icon: 'success',
+                title: 'Deleted!',
+                text: response.message,
+                timer: 1500,
+                showConfirmButton: false
+              });
+              table.ajax.reload();
+            } else {
+              Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: response.error
+              });
+            }
+          },
+          error: function(xhr) {
+            Swal.fire({
+              icon: 'error',
+              title: 'Error',
+              text: xhr.responseJSON?.error || 'Failed to delete bill'
+            });
+          }
+        });
+      }
+    });
+  });
+
+  // Bulk generation functionality
+  $('#selectPropertiesBtn').click(function() {
+    loadPropertiesForSelection();
+    $('#propertiesSelectionModal').modal('show');
+  });
+
+  function loadPropertiesForSelection() {
+    const tbody = $('#propertiesSelectionTable tbody');
+    tbody.empty();
+    
+    allProperties.forEach(property => {
+      const isSelected = selectedProperties.some(p => p.id === property.id);
+      const row = `
+        <tr>
+          <td>
+            <input type="checkbox" class="property-checkbox" value="${property.id}" ${isSelected ? 'checked' : ''}>
+          </td>
+          <td>${property.property_id}</td>
+          <td>${property.address}</td>
+          <td>${property.zone_name}</td>
+          <td>${property.property_type_name}</td>
+          <td>₵${parseFloat(property.assessed_value).toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+          <td>${property.owner_name}</td>
+        </tr>
+      `;
+      tbody.append(row);
+    });
+    
+    updateSelectedPropertiesCount();
+  }
+
+  $('#selectAllProperties').change(function() {
+    const isChecked = $(this).is(':checked');
+    $('.property-checkbox').prop('checked', isChecked);
+    
+    if (isChecked) {
+      selectedProperties = [...allProperties];
+    } else {
+      selectedProperties = [];
+    }
+    
+    updateSelectedPropertiesList();
+    updateSelectedPropertiesCount();
+  });
+
+  $(document).on('change', '.property-checkbox', function() {
+    const propertyId = parseInt($(this).val());
+    const property = allProperties.find(p => p.id === propertyId);
+    
+    if ($(this).is(':checked')) {
+      if (!selectedProperties.some(p => p.id === propertyId)) {
+        selectedProperties.push(property);
+      }
+    } else {
+      selectedProperties = selectedProperties.filter(p => p.id !== propertyId);
+    }
+    
+    updateSelectedPropertiesList();
+    updateSelectedPropertiesCount();
+  });
+
+  function updateSelectedPropertiesList() {
+    const container = $('#selectedPropertiesList');
+    const list = $('#selectedPropertiesList .list-group');
+    
+    if (selectedProperties.length > 0) {
+      let html = '<div class="list-group">';
+      selectedProperties.forEach(property => {
+        html += `
+          <div class="list-group-item d-flex justify-content-between align-items-center">
+            <div>
+              <strong>${property.property_id}</strong> - ${property.address}
+              <br><small class="text-muted">${property.owner_name} | Assessed: ₵${parseFloat(property.assessed_value).toLocaleString(undefined, {minimumFractionDigits: 2})}</small>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-danger remove-property" data-id="${property.id}">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+        `;
+      });
+      html += '</div>';
+      container.html(html).show();
+    } else {
+      container.hide();
+    }
+  }
+
+  function updateSelectedPropertiesCount() {
+    $('#selectedPropertiesCount').text(`${selectedProperties.length} properties selected`);
+  }
+
+  $(document).on('click', '.remove-property', function() {
+    const propertyId = parseInt($(this).data('id'));
+    selectedProperties = selectedProperties.filter(p => p.id !== propertyId);
+    
+    // Also uncheck in the selection table
+    $(`.property-checkbox[value="${propertyId}"]`).prop('checked', false);
+    
+    updateSelectedPropertiesList();
+    updateSelectedPropertiesCount();
+  });
+
+  $('#confirmPropertiesSelection').click(function() {
+    $('#propertiesSelectionModal').modal('hide');
+    updateSelectedPropertiesList();
+    updateSelectedPropertiesCount();
+  });
+
+  // Bulk generate form submission
+  $('#bulkGenerateForm').submit(function(e) {
+    e.preventDefault();
+    
+    const billingCycleId = $('#bulkBillingCycleSelect').val();
+    
+    if (!billingCycleId) {
+      showMessage('warning', 'Please select a billing cycle');
+      return;
+    }
+    
+    if (selectedProperties.length === 0) {
+      showMessage('warning', 'Please select at least one property');
+      return;
+    }
+    
+    const propertyIds = selectedProperties.map(p => p.id);
+    
+    Swal.fire({
+      title: 'Confirm Bulk Generation',
+      html: `Are you sure you want to generate bills for <strong>${selectedProperties.length}</strong> properties?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, generate bills!',
+      cancelButtonText: 'Cancel'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        $.ajax({
+          url: '/api/bills/bulk-generate/',
+          type: 'POST',
+          contentType: 'application/json',
+          data: JSON.stringify({
+            property_ids: propertyIds,
+            billing_cycle_id: billingCycleId
+          }),
+          success: function(response) {
+            if (response.success) {
+              let message = response.message;
+              if (response.errors && response.errors.length > 0) {
+                message += `<br><br><strong>Errors:</strong><br>${response.errors.join('<br>')}`;
+              }
+              
+              Swal.fire({
+                icon: 'success',
+                title: 'Success',
+                html: message,
+                confirmButtonText: 'OK'
+              }).then(() => {
+                $('#bulkGenerateModal').modal('hide');
+                selectedProperties = [];
+                updateSelectedPropertiesList();
+                updateSelectedPropertiesCount();
+                table.ajax.reload();
+              });
+            } else {
+              Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: response.error
+              });
+            }
+          },
+          error: function(xhr) {
+            let errorMsg = 'Error in bulk generation';
+            if (xhr.responseJSON && xhr.responseJSON.error) {
+              errorMsg = xhr.responseJSON.error;
+            }
+            Swal.fire({
+              icon: 'error',
+              title: 'Error',
+              text: errorMsg
+            });
+          }
+        });
+      }
+    });
+  });
+
+  // Generate Bops Bills Button Handler
+  $('#generateBillBtn').on('click', function() {
+    const selectedBusinesses = $('#businessSelect').val();
+    const billingYear = getBillingYear();
+    const selectedBlock = $('#blockSelect').val();
+    const selectedDivision = $('#divisionSelect').val();
+    
+    // Function to generate bills
+    function generateBillsForBusinesses(businessIds, businessCount) {
+      // Validate input
+      if (!businessIds || !Array.isArray(businessIds) || businessIds.length === 0) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Invalid Input',
+          text: 'No valid businesses provided for bill generation.',
+          confirmButtonColor: '#0dae48'
+        });
+        return;
+      }
+      
+      // Ensure all IDs are valid integers
+      const validBusinessIds = businessIds
+        .map(id => {
+          const parsed = parseInt(id);
+          return isNaN(parsed) ? null : parsed;
+        })
+        .filter(id => id !== null && id > 0);
+      
+      if (validBusinessIds.length === 0) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Invalid Business IDs',
+          text: 'No valid business IDs to generate bills for.',
+          confirmButtonColor: '#0dae48'
+        });
+        return;
+      }
+      
+      const actualCount = validBusinessIds.length;
+      const billingYear = getBillingYear();
+      
+      // Show confirmation dialog
+      Swal.fire({
+        title: 'Generate Bills?',
+        html: `Generate bills for <strong>${actualCount}</strong> business(es) for the year <strong>${billingYear}</strong>?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, Generate Bills!',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#0dae48'
+      }).then((result) => {
+        if (result.isConfirmed) {
+          // Show loading
+          Swal.fire({
+            title: 'Generating Bills...',
+            html: 'Please wait while bills are being generated.',
+            allowOutsideClick: false,
+            didOpen: () => {
+              Swal.showLoading();
+            }
+          });
+          
+          // Calculate due date (30 days from now)
+          const dueDate = new Date();
+          dueDate.setDate(dueDate.getDate() + 30);
+          const dueDateStr = dueDate.toISOString().split('T')[0];
+          
+          const formData = {
+            business_ids: validBusinessIds,
+            billing_year: billingYear,
+            due_date: dueDateStr,
+            tax_amount: 0, // Will use flat_rate from business if 0
+            penalty_amount: 0,
+            discount_amount: 0,
+            notes: `Bulk generated for ${actualCount} businesses`
+          };
+          
+          // Generate bills
+          console.log('Sending bill generation request:', formData);
+          console.log('Business IDs type:', typeof formData.business_ids, Array.isArray(formData.business_ids));
+          console.log('Business IDs:', formData.business_ids);
+          console.log('Billing Year:', formData.billing_year, typeof formData.billing_year);
+          $.ajax({
+            url: '/api/bops-bills/generate/',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(formData),
+            success: function(response) {
+              if (response.success) {
+                let message = `<strong>${response.message}</strong>`;
+                
+                if (response.errors && response.errors.length > 0) {
+                  message += `<br><br><strong>Errors (${response.errors.length}):</strong><br>`;
+                  message += response.errors.slice(0, 5).join('<br>');
+                  if (response.errors.length > 5) {
+                    message += `<br>... and ${response.errors.length - 5} more`;
+                  }
+                }
+                
+                Swal.fire({
+                  icon: 'success',
+                  title: 'Bills Generated!',
+                  html: message,
+                  confirmButtonText: 'OK',
+                  confirmButtonColor: '#0dae48'
+                }).then((result) => {
+                  // Always reload bills after successful generation
+                  loadBopsBills();
+                });
+              } else {
+                Swal.fire({
+                  icon: 'error',
+                  title: 'Error',
+                  html: response.error + (response.errors ? '<br><br>' + response.errors.join('<br>') : ''),
+                  confirmButtonColor: '#0dae48'
+                });
+              }
+            },
+            error: function(xhr) {
+              console.error('Bill generation error:', xhr);
+              console.error('Response status:', xhr.status);
+              console.error('Response text:', xhr.responseText);
+              console.error('Response JSON:', xhr.responseJSON);
+              
+              let errorMsg = 'Error generating bills';
+              let debugInfo = '';
+              
+              if (xhr.responseJSON) {
+                errorMsg = xhr.responseJSON.error || errorMsg;
+                if (xhr.responseJSON.debug) {
+                  debugInfo = `<br><br><small>Debug: ${JSON.stringify(xhr.responseJSON.debug)}</small>`;
+                }
+              } else if (xhr.responseText) {
+                try {
+                  const errorData = JSON.parse(xhr.responseText);
+                  errorMsg = errorData.error || errorMsg;
+                  if (errorData.debug) {
+                    debugInfo = `<br><br><small>Debug: ${JSON.stringify(errorData.debug)}</small>`;
+                  }
+                } catch (e) {
+                  errorMsg = xhr.responseText.substring(0, 200);
+                }
+              }
+              
+              Swal.fire({
+                icon: 'error',
+                title: 'Error Generating Bills',
+                html: `<strong>${errorMsg}</strong><br><br>Status: ${xhr.status}${debugInfo}<br><br><small>Check browser console for full details.</small>`,
+                confirmButtonColor: '#0dae48',
+                width: '600px'
+              });
+            }
+          });
+        }
+      });
+    }
+    
+    // If no businesses selected, load all businesses
+    if (!selectedBusinesses || selectedBusinesses.length === 0) {
+      // Show loading while fetching all businesses
+      Swal.fire({
+        title: 'Loading All Businesses...',
+        html: 'Fetching all businesses to generate bills.',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading();
+        }
+      });
+      
+      // Fetch all businesses
+      $.ajax({
+        url: '/api/bops/list/',
+        type: 'GET',
+        data: { search: '' },
+        success: function(response) {
+          Swal.close();
+          
+          if (response.success && response.bops.length > 0) {
+            // Optionally filter by selected block and division before generating bills
+            let filteredBops = response.bops;
+            if (selectedBlock) {
+              filteredBops = filteredBops.filter(bop => bop.block === selectedBlock);
+            }
+            if (selectedDivision) {
+              filteredBops = filteredBops.filter(bop => bop.division === selectedDivision);
+            }
+
+            // Ensure all IDs are integers
+            const allBusinessIds = filteredBops.map(bop => parseInt(bop.id)).filter(id => !isNaN(id));
+            
+            if (allBusinessIds.length === 0) {
+              Swal.fire({
+                icon: 'warning',
+                title: 'No Businesses Found',
+                text: 'No businesses match the selected filters (block/division).',
+                confirmButtonColor: '#0dae48'
+              });
+              return;
+            }
+            
+            // Confirm generation for all businesses
+            Swal.fire({
+              title: 'Generate Bills for All Businesses?',
+              html: `No businesses selected. Generate bills for <strong>${allBusinessIds.length}</strong> filtered business(es) for the year <strong>${billingYear}</strong>?`,
+              icon: 'question',
+              showCancelButton: true,
+              confirmButtonText: 'Yes, Generate All!',
+              cancelButtonText: 'Cancel',
+              confirmButtonColor: '#0dae48'
+            }).then((result) => {
+              if (result.isConfirmed) {
+                generateBillsForBusinesses(allBusinessIds, allBusinessIds.length);
+              }
+            });
+          } else {
+            Swal.fire({
+              icon: 'warning',
+              title: 'No Businesses Found',
+              text: 'No businesses available to generate bills for.',
+              confirmButtonColor: '#0dae48'
+            });
+          }
+        },
+        error: function(xhr) {
+          Swal.close();
+          Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: 'Failed to load businesses. Please try again.',
+            confirmButtonColor: '#0dae48'
+          });
+        }
+      });
+    } else {
+      // Businesses are selected, proceed with generation
+      generateBillsForBusinesses(selectedBusinesses, selectedBusinesses.length);
+    }
+  });
+
+
+
+ 
+  // Load bills into container based on filters
+  function loadBopsBills() {
+    const billingYear = getBillingYear();
+    const selectedBlock = $('#blockSelect').val() || '';
+    const selectedDivision = $('#divisionSelect').val() || '';
+    const selectedBusinesses = $('#businessSelect').val() || [];
+    
+    // Build query parameters
+    let queryParams = `billing_year=${billingYear}`;
+    if (selectedBlock) {
+      queryParams += `&block=${encodeURIComponent(selectedBlock)}`;
+    }
+    if (selectedDivision) {
+      queryParams += `&division=${encodeURIComponent(selectedDivision)}`;
+    }
+    if (selectedBusinesses && selectedBusinesses.length > 0) {
+      queryParams += `&business_ids=${selectedBusinesses.join(',')}`;
+    }
+    
+    // Show loading indicator
+    $('#billsTableContainer').html('<div class="text-center p-4"><i class="fas fa-spinner fa-spin"></i> Loading bills...</div>');
+    
+    $.ajax({
+      url: `/bopeasycollectible/?${queryParams}`,
+      type: 'GET',
+      success: function(response) {
+        $('#billsTableContainer').html(response);
+      },
+      error: function(xhr, status, error) {
+        console.error('Error loading bills:', error);
+        $('#billsTableContainer').html(
+          '<div class="alert alert-danger">Error loading bills. Please try again.</div>'
+        );
+      }
+    });
+  }
+
+  // View Bills Button Handler
+  $('#viewBillsBtn').on('click', function() {
+    loadBopsBills();
+  });
+
+  // Download Bills as PDF: load receipts in hidden iframe and trigger PDF download (no new tab)
+  $('#download-btn').on('click', function() {
+    const billingYear = getBillingYear();
+    const selectedBlock = $('#blockSelect').val() || '';
+    const selectedDivision = $('#divisionSelect').val() || '';
+    const selectedBusinesses = $('#businessSelect').val() || [];
+    let queryParams = `billing_year=${billingYear}&download=1`;
+    if (selectedBlock) queryParams += `&block=${encodeURIComponent(selectedBlock)}`;
+    if (selectedDivision) queryParams += `&division=${encodeURIComponent(selectedDivision)}`;
+    if (selectedBusinesses && selectedBusinesses.length > 0) queryParams += `&business_ids=${selectedBusinesses.join(',')}`;
+    let iframe = document.getElementById('bop-download-iframe');
+    if (!iframe) {
+      iframe = document.createElement('iframe');
+      iframe.id = 'bop-download-iframe';
+      iframe.setAttribute('style', 'position:absolute;width:0;height:0;border:0;visibility:hidden;');
+      document.body.appendChild(iframe);
+    }
+    iframe.src = `/bopeasycollectible/?${queryParams}`;
+  });
+
+  // When a division is selected, populate blocks for that division (use delegation so it works after dynamic load)
+  $(document).on('change', '#divisionSelect', function() {
+    const selectedDivision = $(this).val();
+    loadBlocksForDivision(selectedDivision || '');
+  });
+
+  // Initialize page
+  loadProperties();
+  loadBillingCycles();
+  loadBops();
+  loadBillingYears();
+  loadDivisions();  // Load divisions from Bops on page load; blockSelect populated when division is selected
+
+});
+
+
+
+</script>
+
+<style>
+
+  .card {
+   
+    margin-left: 18%!important;
+}
+#billsTable tbody tr td {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.btn-sm {
+  margin: 1px;
+}
+
+.nav-tabs .nav-link {
+  color: #495057;
+}
+
+.nav-tabs .nav-link.active {
+  font-weight: 600;
+}
+
+#selectedPropertiesList {
+  border: 1px solid #dee2e6;
+  border-radius: 0.375rem;
+}
+
+.list-group-item {
+  border: none;
+  border-bottom: 1px solid #dee2e6;
+}
+
+.list-group-item:last-child {
+  border-bottom: none;
+}
+
+/* Modern Bill Generation Controls */
+#billGenerationControls {
+  background: linear-gradient(135deg, rgba(13, 174, 72, 0.05) 0%, rgba(255, 255, 7, 0.05) 100%);
+  border: 1px solid rgba(13, 174, 72, 0.2);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+#billGenerationControls::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #0dae48 0%, #ffff07 100%);
+  opacity: 0.8;
+}
+
+#billGenerationControls:hover {
+  box-shadow: 0 8px 24px rgba(13, 174, 72, 0.15);
+  border-color: rgba(13, 174, 72, 0.4);
+  transform: translateY(-2px);
+}
+
+.control-group {
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 8px;
+  padding: 16px;
+  height: 100%;
+  transition: all 0.3s ease;
+}
+
+.control-group:hover {
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.control-label {
+  color: #0dae48;
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+  display: block;
+}
+
+.control-label i {
+  color: #0dae48;
+  font-size: 0.9rem;
+}
+
+#billGenerationControls .form-select {
+  border: 1.5px solid rgba(13, 174, 72, 0.3);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  transition: all 0.3s ease;
+  background-color: #fff;
+}
+
+#billGenerationControls .form-select:hover {
+  border-color: rgba(13, 174, 72, 0.5);
+}
+
+#billGenerationControls .form-select:focus {
+  border-color: #0dae48;
+  box-shadow: 0 0 0 0.2rem rgba(13, 174, 72, 0.15);
+  outline: none;
+}
+
+#billGenerationControls .form-select-lg {
+  min-height: 48px;
+}
+
+.control-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.control-actions .btn {
+  border-radius: 6px;
+  font-size: 0.8rem;
+  padding: 6px 12px;
+  transition: all 0.2s ease;
+}
+
+.control-actions .btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.control-actions .badge {
+  font-size: 0.75rem;
+  padding: 6px 10px;
+  border-radius: 12px;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.action-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.action-buttons .btn {
+  border-radius: 8px;
+  font-weight: 600;
+  padding: 12px 20px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.action-buttons .btn-primary {
+  background: linear-gradient(135deg, #0dae48 0%, #0a8d3a 100%);
+  border: none;
+  color: white;
+}
+
+.action-buttons .btn-primary:hover {
+  background: linear-gradient(135deg, #0a8d3a 0%, #0dae48 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(13, 174, 72, 0.3);
+}
+
+.action-buttons .btn-outline-primary {
+  border: 2px solid #0dae48;
+  color: #0dae48;
+  background: white;
+}
+
+.action-buttons .btn-outline-primary:hover {
+  background: #0dae48;
+  color: white;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(13, 174, 72, 0.3);
+}
+
+/* Responsive adjustments */
+@media (max-width: 992px) {
+  #billGenerationControls {
+    padding: 20px;
+  }
+  
+  .control-group {
+    margin-bottom: 16px;
+  }
+  
+  .action-buttons {
+    margin-top: 16px;
+  }
+}
+
+/* Select2 styling for business dropdown */
+.select2-container--bootstrap-5 .select2-selection {
+  border-color: #0dae48 !important;
+}
+
+.select2-container--bootstrap-5.select2-container--focus .select2-selection {
+  border-color: #0dae48 !important;
+  box-shadow: 0 0 0 0.2rem rgba(13, 174, 72, 0.25) !important;
+}
+
+/* Dropdown results container */
+.select2-container--bootstrap-5 .select2-results__options {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* Individual option styling */
+.select2-container--bootstrap-5 .select2-results__option {
+  padding: 10px 12px !important;
+  transition: all 0.2s ease;
+  border-radius: 4px;
+  margin: 2px 4px;
+}
+
+/* Hover state - blend of green and yellow */
+.select2-container--bootstrap-5 .select2-results__option:hover,
+.select2-container--bootstrap-5 .select2-results__option[aria-selected="true"]:hover {
+  background: linear-gradient(135deg, rgba(13, 174, 72, 0.15) 0%, rgba(255, 255, 7, 0.15) 100%) !important;
+  border-left: 3px solid #0dae48;
+  transform: translateX(2px);
+  cursor: pointer;
+}
+
+/* Highlighted/selected option */
+.select2-container--bootstrap-5 .select2-results__option--highlighted[aria-selected] {
+  background: linear-gradient(135deg, rgba(13, 174, 72, 0.25) 0%, rgba(255, 255, 7, 0.25) 100%) !important;
+  color: #0dae48 !important;
+  font-weight: 600;
+  border-left: 3px solid #0dae48;
+}
+
+/* Selected option in multiple select */
+.select2-container--bootstrap-5 .select2-results__option[aria-selected="true"] {
+  background-color: rgba(13, 174, 72, 0.1) !important;
+  color: #0dae48 !important;
+}
+
+/* Selected tags/chips */
+.select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__choice {
+  background: linear-gradient(135deg, #0dae48 0%, rgba(13, 174, 72, 0.9) 100%) !important;
+  border-color: #0dae48 !important;
+  color: white;
+  border-radius: 6px;
+  padding: 4px 8px;
+  margin: 2px;
+  transition: all 0.2s ease;
+}
+
+.select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__choice:hover {
+  background: linear-gradient(135deg, rgba(13, 174, 72, 0.9) 0%, #0dae48 100%) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(13, 174, 72, 0.3);
+}
+
+.select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__choice__remove {
+  color: white;
+  margin-right: 4px;
+  transition: color 0.2s ease;
+}
+
+.select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__choice__remove:hover {
+  color: #ffff07;
+  transform: scale(1.1);
+}
+</style>
+{% endblock %}
