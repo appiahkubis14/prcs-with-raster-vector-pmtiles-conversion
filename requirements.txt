@@ -1,4 +1,4 @@
-asgiref==3.10.0
+asgiref
 crispy-bootstrap5==2025.6
 diff-match-patch==20241021
 Django==5.2.7
