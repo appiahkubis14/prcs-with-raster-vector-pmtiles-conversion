@@ -20,7 +20,6 @@ pytz
 PyYAML
 sqlparse
 tablib
-ua-parser
-ua-parser-builtins
+
 uritemplate
 user-agents
