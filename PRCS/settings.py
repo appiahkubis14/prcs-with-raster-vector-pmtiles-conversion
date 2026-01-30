@@ -220,9 +220,9 @@ WSGI_APPLICATION = 'PRCS.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.contrib.gis.db.backends.postgis',
-        'NAME': 'property_rate',
+        'NAME': 'prc',
         'USER':'postgres',
-        'PASSWORD':'kwarteng19',
+        'PASSWORD':'skt_admin@2022',
         'HOST': 'localhost',
         'PORT': '5432',
     },
