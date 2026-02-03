@@ -221,8 +221,10 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.contrib.gis.db.backends.postgis',
         'NAME': 'prc',
+        #  'NAME': 'property_rate',
         'USER':'postgres',
         'PASSWORD':'skt_admin@2022',
+        # 'PASSWORD':'kwarteng19',
         'HOST': 'localhost',
         'PORT': '5432',
     },
